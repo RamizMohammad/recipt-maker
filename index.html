@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rent Receipt Generator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,900&family=Newsreader:ital@0;1&display=swap');
+
+  :root{
+    --ink:#1a1510;
+    --paper:#f4ede0;
+    --accent:#9a3412;
+    --line:#c9b99a;
+    --gold:#b08d57;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:'Newsreader',serif;
+    background:
+      radial-gradient(circle at 20% 10%, #efe4d0, transparent 60%),
+      radial-gradient(circle at 90% 80%, #e8dcc4, transparent 55%),
+      #ece0cb;
+    color:var(--ink);
+    min-height:100vh;
+    padding:48px 20px;
+  }
+  .wrap{max-width:1080px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:start}
+  @media(max-width:860px){.wrap{grid-template-columns:1fr}}
+
+  header.title{grid-column:1/-1;text-align:center;margin-bottom:8px}
+  header.title h1{
+    font-family:'Fraunces',serif;font-weight:900;font-size:clamp(2.4rem,6vw,4rem);
+    line-height:.95;letter-spacing:-.02em;
+  }
+  header.title h1 em{color:var(--accent);font-style:italic}
+  header.title p{font-style:italic;color:#6b5d45;margin-top:10px;font-size:1.05rem}
+  .rule{grid-column:1/-1;height:2px;background:repeating-linear-gradient(90deg,var(--gold) 0 14px,transparent 14px 24px);margin:4px 0 8px}
+
+  .panel{
+    background:rgba(255,252,245,.7);
+    border:1px solid var(--line);
+    padding:34px;
+    box-shadow:0 18px 40px -28px rgba(60,40,15,.6);
+  }
+  .panel h2{font-family:'Fraunces',serif;font-weight:600;font-size:1.35rem;margin-bottom:22px;letter-spacing:.02em}
+  .field{margin-bottom:18px}
+  .field label{display:block;font-size:.78rem;text-transform:uppercase;letter-spacing:.14em;color:#7a6a4e;margin-bottom:6px}
+  .field input{
+    width:100%;background:transparent;border:none;border-bottom:1.5px solid var(--line);
+    font-family:'Newsreader',serif;font-size:1.15rem;color:var(--ink);padding:6px 2px;outline:none;
+    transition:border-color .2s;
+  }
+  .field input:focus{border-color:var(--accent)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+
+  button.gen{
+    margin-top:10px;width:100%;cursor:pointer;
+    font-family:'Fraunces',serif;font-weight:600;font-size:1.05rem;letter-spacing:.05em;
+    background:var(--ink);color:var(--paper);border:none;padding:16px;
+    transition:transform .15s, background .2s;
+  }
+  button.gen:hover{background:var(--accent);transform:translateY(-2px)}
+
+  /* Receipt preview */
+  .receipt{
+    background:#fffdf7;border:1px solid var(--line);padding:38px 34px;position:relative;
+    box-shadow:0 18px 40px -28px rgba(60,40,15,.6);
+  }
+  .receipt::before{content:"";position:absolute;inset:8px;border:1px solid #e3d6bb;pointer-events:none}
+  .r-head{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid var(--ink);padding-bottom:14px;margin-bottom:20px}
+  .r-head .brand{font-family:'Fraunces',serif;font-weight:900;font-size:1.7rem;line-height:1}
+  .r-head .brand small{display:block;font-family:'Newsreader',serif;font-weight:400;font-size:.7rem;letter-spacing:.25em;text-transform:uppercase;color:var(--accent);margin-top:6px}
+  .r-head .meta{text-align:right;font-size:.8rem;color:#6b5d45;font-style:italic}
+  .r-tenant{margin-bottom:18px}
+  .r-tenant span{font-size:.72rem;text-transform:uppercase;letter-spacing:.14em;color:#7a6a4e}
+  .r-tenant strong{display:block;font-family:'Fraunces',serif;font-size:1.5rem;font-weight:600}
+  table.r{width:100%;border-collapse:collapse;font-size:.98rem}
+  table.r td{padding:9px 4px;border-bottom:1px dotted var(--line)}
+  table.r td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+  table.r tr.sub td{color:#6b5d45;font-size:.86rem;font-style:italic}
+  table.r tr.total td{border-top:2px solid var(--ink);border-bottom:none;font-family:'Fraunces',serif;font-weight:900;font-size:1.3rem;padding-top:14px;color:var(--accent)}
+  .r-foot{margin-top:26px;display:flex;justify-content:space-between;align-items:flex-end}
+  .r-foot .sig{font-style:italic;color:#6b5d45;font-size:.8rem;border-top:1px solid var(--ink);padding-top:6px;width:150px;text-align:center}
+  .r-stamp{font-family:'Fraunces',serif;font-weight:900;color:var(--accent);border:2px solid var(--accent);padding:6px 14px;transform:rotate(-8deg);letter-spacing:.1em;opacity:.85}
+  .hint{font-size:.8rem;color:#8a7a5c;font-style:italic;text-align:center;margin-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="title">
+    <h1>Rent &amp; Utility <em>Receipt</em></h1>
+    <p>Fill the ledger, conjure a handsome PDF.</p>
+  </header>
+  <div class="rule"></div>
+
+  <section class="panel">
+    <h2>① Tenant &amp; Rent</h2>
+    <div class="field">
+      <label>Tenant Name</label>
+      <input id="tenant" type="text" placeholder="e.g. Ramiz Mohammad" oninput="render()">
+    </div>
+    <div class="field">
+      <label>Rent (₹)</label>
+      <input id="rent" type="number" placeholder="0" oninput="render()">
+    </div>
+
+    <h2 style="margin-top:30px">② Electricity</h2>
+    <div class="grid2">
+      <div class="field">
+        <label>Last Month Unit</label>
+        <input id="lastUnit" type="number" placeholder="0" oninput="render()">
+      </div>
+      <div class="field">
+        <label>This Month Unit</label>
+        <input id="thisUnit" type="number" placeholder="0" oninput="render()">
+      </div>
+    </div>
+    <div class="field">
+      <label>Per Unit Cost (₹)</label>
+      <input id="perUnit" type="number" step="0.01" placeholder="0" oninput="render()">
+    </div>
+
+    <h2 style="margin-top:30px">③ Gas</h2>
+    <div class="field">
+      <label>Gas Bill (₹)</label>
+      <input id="gas" type="number" placeholder="0" oninput="render()">
+    </div>
+
+    <button class="gen" onclick="downloadPDF()">⬇ Download PDF Receipt</button>
+    <p class="hint">The preview on the right updates live.</p>
+  </section>
+
+  <section class="panel" style="background:transparent;border:none;box-shadow:none;padding:0">
+    <div class="receipt" id="receipt">
+      <div class="r-head">
+        <div class="brand">RENT RECEIPT<small>Payment Acknowledged</small></div>
+        <div class="meta">
+          Receipt No. <strong id="rno">—</strong>
+          <div id="rdate">—</div>
+        </div>
+      </div>
+      <div class="r-tenant">
+        <span>Received with thanks from</span>
+        <strong id="o-tenant">—</strong>
+      </div>
+      <table class="r">
+        <tr><td>Monthly Rent</td><td id="o-rent">₹0.00</td></tr>
+        <tr class="sub"><td>Electricity — (<span id="o-this">0</span> − <span id="o-last">0</span>) × ₹<span id="o-per">0</span>/unit = <span id="o-units">0</span> units</td><td></td></tr>
+        <tr><td>Electric Bill</td><td id="o-elec">₹0.00</td></tr>
+        <tr><td>Gas Bill</td><td id="o-gas">₹0.00</td></tr>
+        <tr class="total"><td>Total Payable</td><td id="o-total">₹0.00</td></tr>
+      </table>
+      <div class="r-foot">
+        <div class="sig">Tenant Signature</div>
+        <div class="r-stamp">PAID</div>
+        <div class="sig">Landlord Signature</div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const num = id => parseFloat($(id).value) || 0;
+const inr = n => '₹' + n.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+
+function calc(){
+  const rent = num('rent');
+  const last = num('lastUnit');
+  const cur  = num('thisUnit');
+  const per  = num('perUnit');
+  const gas  = num('gas');
+  const units = Math.max(cur - last, 0);
+  const elec  = units * per;
+  const total = rent + elec + gas;
+  return {rent,last,cur,per,gas,units,elec,total};
+}
+
+function render(){
+  const d = calc();
+  $('o-tenant').textContent = $('tenant').value.trim() || '—';
+  $('o-rent').textContent  = inr(d.rent);
+  $('o-this').textContent  = d.cur;
+  $('o-last').textContent  = d.last;
+  $('o-per').textContent   = d.per;
+  $('o-units').textContent = d.units;
+  $('o-elec').textContent  = inr(d.elec);
+  $('o-gas').textContent   = inr(d.gas);
+  $('o-total').textContent = inr(d.total);
+  const now = new Date();
+  $('rdate').textContent = now.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
+  $('rno').textContent = 'R-' + (now.getTime()+'').slice(-6);
+}
+
+function downloadPDF(){
+  const d = calc();
+  const tenant = $('tenant').value.trim() || 'Tenant';
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({unit:'pt',format:'a4'});
+  const W = doc.internal.pageSize.getWidth();
+  const M = 56;
+  const now = new Date();
+  const dateStr = now.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
+  const rno = 'R-' + (now.getTime()+'').slice(-6);
+
+  // palette
+  const ink=[26,21,16], accent=[154,52,18], gold=[176,141,87], soft=[107,93,69];
+
+  // outer border
+  doc.setDrawColor(...gold); doc.setLineWidth(1);
+  doc.rect(M-14, 60, W-2*(M-14), 720);
+  doc.setLineWidth(.5);
+  doc.rect(M-8, 66, W-2*(M-8), 708);
+
+  // header
+  doc.setFont('times','bold'); doc.setFontSize(30); doc.setTextColor(...ink);
+  doc.text('RENT RECEIPT', M, 110);
+  doc.setFont('times','italic'); doc.setFontSize(10); doc.setTextColor(...accent);
+  doc.text('PAYMENT ACKNOWLEDGED', M, 126);
+
+  doc.setFont('times','normal'); doc.setFontSize(10); doc.setTextColor(...soft);
+  doc.text('Receipt No. '+rno, W-M, 110, {align:'right'});
+  doc.text(dateStr, W-M, 126, {align:'right'});
+
+  doc.setDrawColor(...ink); doc.setLineWidth(1.5);
+  doc.line(M, 140, W-M, 140);
+
+  // tenant
+  doc.setFont('times','normal'); doc.setFontSize(9); doc.setTextColor(...soft);
+  doc.text('RECEIVED WITH THANKS FROM', M, 168);
+  doc.setFont('times','bold'); doc.setFontSize(20); doc.setTextColor(...ink);
+  doc.text(tenant, M, 190);
+
+  // line items
+  let y = 240;
+  const row = (label, value, opts={}) => {
+    doc.setTextColor(...(opts.color||ink));
+    doc.setFont('times', opts.bold?'bold':(opts.italic?'italic':'normal'));
+    doc.setFontSize(opts.size||12);
+    doc.text(label, M, y);
+    if(value!==null){ doc.text(value, W-M, y, {align:'right'}); }
+    doc.setDrawColor(...gold); doc.setLineWidth(.3);
+    if(!opts.noline){ doc.setLineDashPattern([1,2],0); doc.line(M, y+8, W-M, y+8); doc.setLineDashPattern([],0); }
+    y += opts.gap||30;
+  };
+
+  row('Monthly Rent', inr(d.rent));
+  row(`Electricity  (${d.cur} - ${d.last}) x Rs ${d.per}/unit = ${d.units} units`, null,
+      {italic:true, size:9.5, color:soft, gap:22, noline:true});
+  row('Electric Bill', inr(d.elec));
+  row('Gas Bill', inr(d.gas), {gap:36});
+
+  // total
+  doc.setDrawColor(...ink); doc.setLineWidth(1.5);
+  doc.line(M, y-18, W-M, y-18);
+  doc.setFont('times','bold'); doc.setFontSize(18); doc.setTextColor(...accent);
+  doc.text('TOTAL PAYABLE', M, y+4);
+  doc.text(inr(d.total), W-M, y+4, {align:'right'});
+
+  // PAID stamp
+  doc.setDrawColor(...accent); doc.setLineWidth(2);
+  doc.setFont('times','bold'); doc.setFontSize(22); doc.setTextColor(...accent);
+  doc.text('PAID', W/2, 560, {align:'center', angle:8});
+  doc.rect(W/2-44, 540, 88, 30, 'S');
+
+  // signatures
+  doc.setDrawColor(...ink); doc.setLineWidth(.7);
+  doc.line(M, 700, M+150, 700);
+  doc.line(W-M-150, 700, W-M, 700);
+  doc.setFont('times','italic'); doc.setFontSize(9); doc.setTextColor(...soft);
+  doc.text('Tenant Signature', M+75, 714, {align:'center'});
+  doc.text('Landlord Signature', W-M-75, 714, {align:'center'});
+
+  doc.save('Rent_Receipt_'+tenant.replace(/\s+/g,'_')+'.pdf');
+}
+
+render();
+</script>
+</body>
+</html>
